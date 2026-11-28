@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+﻿import { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -13,12 +13,15 @@ import {
   listPrestationsEntretien,
   listDepenses,
   updateDescente,
+  listProgrammesBons,
+  updateProgrammeBons,
 } from "../lib/api";
 import { F, fmtDate, n, T, todayISO } from "../lib/calcul";
 import { ROLE_LABELS, peutAgirProfil } from "../lib/permissions";
 import { Section, Row, Num, Loading } from "../components/ui";
 import { construireHistoire } from "../lib/histoireQuotidienne";
 import HistoireQuotidienne from "../components/HistoireQuotidienne";
+import InstructionProgrammeModal from "../components/InstructionProgrammeModal";
 import { normalizeDescente } from "./DescentePompiste";
 
 export default function TableauBordGerant() {
@@ -31,7 +34,7 @@ export default function TableauBordGerant() {
   const [date, setDate] = useState(todayISO());
   const [loading, setLoading] = useState(true);
   const [ref, setRef] = useState(null);
-  const [activeTab, setActiveTab] = useState("tableau_bord"); // tableau_bord | descentes | bons | services | cuves | equipe | alertes
+  const [activeTab, setActiveTab] = useState("tableau_bord"); // tableau_bord | descentes | bons | programmes | services | cuves | equipe | alertes
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("ok");
 
@@ -48,6 +51,11 @@ export default function TableauBordGerant() {
   const [ventesBoutiqueV, setVentesBoutiqueV] = useState([]);
   const [afficherHistoire, setAfficherHistoire] = useState(true);
   const [histoire, setHistoire] = useState(null);
+
+  // Programmes de bons – validation gérant
+  const [programmesBons, setProgrammesBons] = useState([]);
+  const [showInstructionModal, setShowInstructionModal] = useState(false);
+  const [selectedProgramme, setSelectedProgramme] = useState(null);
 
   // Filtres
   const [pompisteFiltre, setPompisteFiltre] = useState("TOUS"); // TOUS | id_pompiste
@@ -109,6 +117,11 @@ export default function TableauBordGerant() {
       setVentesBoutiqueV(vHier || []);
       setDepensesJour(depList || []);
       setLastRefresh(new Date());
+
+      // Charger les programmes de bons en attente de validation
+      listProgrammesBons(stationId).then((progs) => {
+        setProgrammesBons(progs || []);
+      }).catch(() => {});
 
       // ── Construire l'histoire quotidienne — valeurs calculées LOCALEMENT ─────
       // Bug fix: ne pas utiliser les useMemo (pas encore à jour) mais les variables locales
@@ -849,6 +862,26 @@ export default function TableauBordGerant() {
             <span>Lavage & Boutique ({lavages.length + ventesBoutique.length})</span>
           </button>
 
+
+          <button
+            onClick={() => {
+              setActiveTab("programmes");
+              listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {});
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
+              activeTab === "programmes"
+                ? "bg-amber-700 text-white shadow-sm ring-1 ring-amber-500"
+                : "text-amber-800 hover:text-amber-900 hover:bg-amber-50"
+            }`}
+          >
+            <span>⛽</span>
+            <span>Programmes Bons ({programmesBons.length})</span>
+            {programmesBons.filter(p => p.statut === "EN_ATTENTE").length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
+                {programmesBons.filter(p => p.statut === "EN_ATTENTE").length}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => setActiveTab("cuves")}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
@@ -895,6 +928,31 @@ export default function TableauBordGerant() {
       {/* ── TAB 0 : TABLEAU DE BORD (Style BASE_JOURS Excel) ── */}
       {activeTab === "tableau_bord" && (
         <div className="space-y-4">
+
+          {/* Bannière Programmes de Bons en attente */}
+          {programmesBons.filter(p => p.statut === "EN_ATTENTE").length > 0 && (
+            <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">⛽</span>
+                <div>
+                  <div className="font-black text-sm">
+                    {programmesBons.filter(p => p.statut === "EN_ATTENTE").length} Programme(s) de Bons en attente de validation
+                  </div>
+                  <div className="text-amber-100 text-xs mt-0.5">
+                    Des clients Pro ont soumis des demandes de programme de carburant à instruire.
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setActiveTab("programmes"); }}
+                className="shrink-0 px-4 py-2 rounded-xl bg-white text-amber-800 font-black text-xs hover:bg-amber-50 transition shadow"
+              >
+                ⚖️ Valider maintenant →
+              </button>
+            </div>
+          )}
+
           <div className="bg-white rounded-2xl border shadow-sm p-4" style={{ borderColor: T.line }}>
             <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wide mb-4">
               Synthèse Journalière — {fmtDate(date)}
@@ -2252,6 +2310,163 @@ export default function TableauBordGerant() {
             </div>
           )}
         </div>
+      )}
+
+
+      {/* ── TAB PROGRAMMES DE BONS – VALIDATION GÉRANT ── */}
+      {activeTab === "programmes" && (
+        <div className="space-y-4">
+          <div className="bg-gradient-to-r from-amber-800 to-amber-900 text-white rounded-2xl p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-2xl">⛽</span>
+                <h2 className="text-base font-black">Programmes de Bons — Validation Gérant</h2>
+              </div>
+              <p className="text-amber-200 text-xs">
+                {programmesBons.filter(p => p.statut === "EN_ATTENTE").length} en attente ·{" "}
+                {programmesBons.filter(p => p.statut === "ACTIF").length} actifs ·{" "}
+                {programmesBons.length} au total
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {})}
+              className="shrink-0 px-4 py-2 rounded-xl bg-white text-amber-900 font-black text-xs hover:bg-amber-50 transition shadow"
+            >
+              🔄 Actualiser
+            </button>
+          </div>
+
+          {programmesBons.length === 0 ? (
+            <div className="bg-white p-8 rounded-2xl border text-center text-gray-500 text-sm shadow-sm">
+              <p className="font-bold text-gray-700">Aucun programme de bons pour cette station.</p>
+              <p className="text-gray-400 mt-1 text-xs">
+                Les demandes soumises par les clients professionnels apparaissent ici.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {programmesBons.map(prog => {
+                const isPending = prog.statut === "EN_ATTENTE";
+                const statutColors = {
+                  EN_ATTENTE: "bg-amber-100 text-amber-900 border-amber-300",
+                  ACTIF: "bg-emerald-100 text-emerald-900 border-emerald-300",
+                  VALIDE: "bg-blue-100 text-blue-900 border-blue-300",
+                  REFUSE: "bg-red-100 text-red-900 border-red-300",
+                  SUSPENDU: "bg-gray-100 text-gray-900 border-gray-300",
+                  BROUILLON: "bg-slate-100 text-slate-700 border-slate-200",
+                  CLOTURE: "bg-purple-100 text-purple-900 border-purple-300",
+                };
+                const badgeClass = statutColors[prog.statut] || "bg-gray-100 text-gray-700 border-gray-200";
+                const volAuto = n(prog.volume_autorise_l ?? prog.volume_autorise ?? prog.volume_demande_l ?? 0);
+                const volConso = n(prog.volume_consomme_l ?? prog.volume_consomme ?? 0);
+                const pct = volAuto > 0 ? Math.min(100, Math.round((volConso / volAuto) * 100)) : 0;
+                const cardBorder = isPending ? "border-amber-400" : "border-gray-200";
+                const btnClass = isPending
+                  ? "bg-amber-600 hover:bg-amber-700 text-white"
+                  : "bg-blue-950 hover:bg-black text-white";
+                const gaugeColor = pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
+                return (
+                  <div key={prog.id} className={`bg-white border-2 rounded-2xl p-4 shadow-sm ${cardBorder}`}>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-black text-sm text-blue-950 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                            {prog.numero_programme}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${badgeClass}`}>
+                            {prog.statut}
+                          </span>
+                          {isPending && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+                              ⏳ EN ATTENTE
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-sm font-bold text-gray-900 mt-1">
+                          {prog.objet_demande || "Programme de bons de carburant"}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                          <span>Client : <strong className="text-gray-800">{prog.client_nom || prog.client_code}</strong></span>
+                          <span>·</span>
+                          <span>Demandé : <strong>{F(prog.volume_demande_l ?? prog.volume_demande ?? 0)} L</strong></span>
+                          <span>·</span>
+                          <span>Autorisé : <strong>{F(volAuto)} L</strong></span>
+                          {prog.date_debut && (
+                            <>
+                              <span>·</span>
+                              <span>Du {fmtDate(prog.date_debut)} au {fmtDate(prog.date_fin)}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedProgramme(prog); setShowInstructionModal(true); }}
+                          className={`px-3 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1 shadow ${btnClass}`}
+                        >
+                          <span>⚖️</span>
+                          <span>{isPending ? "Valider / Instruire" : "Gérer"}</span>
+                        </button>
+                        {prog.statut === "VALIDE" && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await updateProgrammeBons(prog.id, {
+                                nouveau_statut: "ACTIF",
+                                statut: "ACTIF",
+                                motif: "Activation par le gérant",
+                                instruction_par_nom: profil?.nom_complet || "Gérant",
+                              });
+                              flash("✓ Programme activé avec succès");
+                              listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {});
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition"
+                          >
+                            🟢 Activer
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-2">
+                      <div className="flex justify-between text-[11px] text-gray-500 mb-1">
+                        <span>Consommé : {F(volConso)} L / {F(volAuto)} L</span>
+                        <span className="font-mono font-bold">{pct}%</span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                        <div className={`h-full rounded-full transition-all ${gaugeColor}`} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modal Instruction Programme – validation gérant depuis TBG */}
+      {showInstructionModal && selectedProgramme && (
+        <InstructionProgrammeModal
+          programme={selectedProgramme}
+          onClose={() => { setShowInstructionModal(false); setSelectedProgramme(null); }}
+          onInstruction={async (id, patch) => {
+            await updateProgrammeBons(id, { ...patch, instruction_par_nom: profil?.nom_complet || "Gérant" });
+            flash("✓ Décision enregistrée : " + (patch.statut || patch.nouveau_statut || ""));
+            setShowInstructionModal(false);
+            setSelectedProgramme(null);
+            listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {});
+          }}
+          onDecision={async (id, patch) => {
+            await updateProgrammeBons(id, { ...patch, instruction_par_nom: profil?.nom_complet || "Gérant" });
+            flash("✓ Décision enregistrée");
+            setShowInstructionModal(false);
+            setSelectedProgramme(null);
+            listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {});
+          }}
+          gerantNom={profil?.nom_complet || "Gérant"}
+        />
       )}
 
     </div>

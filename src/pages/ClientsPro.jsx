@@ -210,7 +210,7 @@ export default function ClientsPro() {
   const loadTousProgrammes = async () => {
     setLoadingTousProgrammes(true);
     try {
-      const progs = await listProgrammesBons(stationId ? { station_id: stationId } : {});
+      const progs = await listProgrammesBons(stationId || profil?.station_id || "st-hann");
       setTousProgrammesStation(progs || []);
     } catch (e) {
       console.error("Erreur chargement tous programmes:", e);
@@ -269,7 +269,11 @@ export default function ClientsPro() {
 
   const handleSaveDemandeProgramme = async (demandeData) => {
     try {
-      const res = await createProgrammeBons(demandeData);
+      const finalPayload = {
+        ...demandeData,
+        station_id: demandeData.station_id || stationId || profil?.station_id || "st-hann",
+      };
+      const res = await createProgrammeBons(finalPayload, profil);
       if (res?.error) {
         flash("Erreur création programme : " + res.error);
         return;
@@ -288,14 +292,30 @@ export default function ClientsPro() {
     }
   };
 
-  const handleDecisionGerant = async (decision) => {
+  const handleDecisionGerant = async (arg1, arg2, arg3) => {
     try {
-      const res = await updateProgrammeBons(decision.programme_id, decision);
+      let progId = null;
+      let patch = {};
+      if (typeof arg1 === "string") {
+        progId = arg1;
+        patch = arg2 || {};
+      } else if (arg1 && typeof arg1 === "object") {
+        progId = arg1.programme_id || arg1.id;
+        patch = arg1;
+      }
+      if (!progId && arg3?.programme_id) {
+        progId = arg3.programme_id;
+        patch = arg3;
+      }
+      const res = await updateProgrammeBons(progId, {
+        ...patch,
+        instruction_par_nom: profil?.nom_complet || profil?.nom || "Gérant",
+      });
       if (res?.error) {
         flash("Erreur instruction programme : " + res.error);
         return;
       }
-      flash("✓ Décision enregistrée : Statut " + decision.nouveau_statut);
+      flash("✓ Décision enregistrée : Statut " + (patch.nouveau_statut || patch.statut || "ACTIF"));
       setShowInstructionModal(false);
       setSelectedProgrammeInstruction(null);
       if (selected) await loadClientOps(selected);
@@ -305,14 +325,17 @@ export default function ClientsPro() {
     }
   };
 
-  const handleActiverDirect = async (programme) => {
+  const handleActiverDirect = async (progOrId) => {
     try {
-      await updateProgrammeBons(programme.id, {
+      const progId = typeof progOrId === "object" ? progOrId?.id : progOrId;
+      const progNum = typeof progOrId === "object" ? progOrId?.numero_programme : progId;
+      await updateProgrammeBons(progId, {
         nouveau_statut: "ACTIF",
+        statut: "ACTIF",
         motif: "Activation directe par le gérant",
         instruction_par_nom: profil?.nom_complet || profil?.nom || "Gérant",
       });
-      flash(`✓ Programme ${programme.numero_programme} activé avec succès`);
+      flash(`✓ Programme ${progNum || ""} activé avec succès`);
       if (selected) await loadClientOps(selected);
       await loadTousProgrammes();
     } catch (e) {
@@ -2684,6 +2707,7 @@ export default function ClientsPro() {
             setSelectedProgrammeInstruction(null);
           }}
           onDecision={handleDecisionGerant}
+          onInstruction={handleDecisionGerant}
           gerantNom={profil?.nom_complet || profil?.nom || "Gérant"}
         />
       )}

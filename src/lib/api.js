@@ -1445,15 +1445,40 @@ export async function toggleAccesClientPro(clientId, actif) {
 
 // ── CRUD Programmes de Bons de Carburant & Flotte ──
 
-export async function listProgrammesBons(stationId, clientCode = null) {
+export async function listProgrammesBons(stationOrOpts, maybeClientCode = null) {
   await ensureLocalSeed();
+  let targetStation = null;
+  let targetClient = null;
+
+  if (stationOrOpts && typeof stationOrOpts === "object" && !Array.isArray(stationOrOpts)) {
+    targetStation = stationOrOpts.station_id || stationOrOpts.stationId || stationOrOpts.station || null;
+    targetClient = stationOrOpts.client_code || stationOrOpts.clientCode || stationOrOpts.client || null;
+  } else {
+    targetStation = stationOrOpts || null;
+    targetClient = maybeClientCode || null;
+  }
+
+  const isUUID = (str) => typeof str === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+
   let rows = [];
   const sb = getSupabase();
   if (sb) {
     try {
       let query = sb.from("programmes_bons").select("*").order("created_at", { ascending: false });
-      if (stationId) query = query.eq("station_id", stationId);
-      if (clientCode) query = query.eq("client_code", clientCode);
+      if (targetStation) {
+        let stUuid = isUUID(targetStation) ? targetStation : null;
+        if (!stUuid) {
+          const ref = await getLocalRef();
+          const match = (ref.stations || []).find((s) => rowMatchesStation(s, targetStation, ref.stations));
+          if (match && isUUID(match.id)) stUuid = match.id;
+        }
+        if (stUuid) {
+          query = query.eq("station_id", stUuid);
+        }
+      }
+      if (targetClient) {
+        query = query.eq("client_code", targetClient);
+      }
       const { data, error } = await query;
       if (!error && Array.isArray(data)) {
         for (const r of data) {
@@ -1469,8 +1494,12 @@ export async function listProgrammesBons(stationId, clientCode = null) {
 
   rows = await db.programmes_bons.toArray();
   const stations = await stationsDuReferentiel();
-  if (stationId) rows = rows.filter((p) => rowMatchesStation(p, stationId, stations));
-  if (clientCode) rows = rows.filter((p) => p.client_code === clientCode);
+  if (targetStation) {
+    rows = rows.filter((p) => rowMatchesStation(p, targetStation, stations));
+  }
+  if (targetClient) {
+    rows = rows.filter((p) => p.client_code === targetClient);
+  }
 
   return rows
     .map((p) => ({
@@ -1494,10 +1523,11 @@ export async function createProgrammeBons(prog, auteurInfo = null) {
   await ensureLocalSeed();
   const id = prog.id || uuid();
   const numero_programme = prog.numero_programme || genererNumeroProgramme(prog.date_demande || prog.date_debut);
-  const volDemand = n(prog.volume_demande ?? prog.volume_demande_l ?? 0);
-  const volAuto = prog.volume_autorise != null ? n(prog.volume_autorise) : prog.volume_autorise_l != null ? n(prog.volume_autorise_l) : volDemand;
+  const volDemand = n(prog.volume_demande ?? prog.volume_demande_l ?? prog.volume_total_demande ?? 0);
+  const volAuto = prog.volume_autorise != null ? n(prog.volume_autorise) : prog.volume_autorise_l != null ? n(prog.volume_autorise_l) : prog.volume_total_accorde != null ? n(prog.volume_total_accorde) : volDemand;
   const volConso = n(prog.volume_consomme ?? prog.volume_consomme_l ?? 0);
   const volRestant = Math.max(0, volAuto - volConso);
+  const stationId = prog.station_id || prog.stationId || prog.station || "st-hann";
 
   const hist = [
     {
@@ -1512,13 +1542,16 @@ export async function createProgrammeBons(prog, auteurInfo = null) {
   const row = {
     ...prog,
     id,
+    station_id: stationId,
     numero_programme,
     statut: prog.statut || "EN_ATTENTE",
     mode_gestion: prog.mode_gestion || "VOLUME_GLOBAL",
     volume_demande: volDemand,
     volume_demande_l: volDemand,
+    volume_total_demande: volDemand,
     volume_autorise: volAuto,
     volume_autorise_l: volAuto,
+    volume_total_accorde: volAuto,
     volume_consomme: volConso,
     volume_consomme_l: volConso,
     volume_restant: volRestant,
@@ -1550,7 +1583,39 @@ export async function createProgrammeBons(prog, auteurInfo = null) {
   await db.programmes_bons.put(row);
   const sb = getSupabase();
   if (sb) {
-    sb.from("programmes_bons").insert(row).catch(() => {});
+    const isUUID = (str) => typeof str === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+    let cloudStationId = isUUID(stationId) ? stationId : null;
+    if (!cloudStationId) {
+      const ref = await getLocalRef();
+      const match = (ref.stations || []).find((s) => rowMatchesStation(s, stationId, ref.stations));
+      if (match && isUUID(match.id)) cloudStationId = match.id;
+      else {
+        const firstWithUuid = (ref.stations || []).find((s) => isUUID(s.id));
+        if (firstWithUuid) cloudStationId = firstWithUuid.id;
+      }
+    }
+    const cloudRow = {
+      id: isUUID(row.id) ? row.id : uuid(),
+      station_id: isUUID(cloudStationId) ? cloudStationId : undefined,
+      client_code: row.client_code,
+      numero_programme: row.numero_programme,
+      objet: row.objet_demande || row.objet || "Demande programme",
+      date_debut: row.date_debut,
+      date_fin: row.date_fin,
+      type_carburant: row.produit || row.type_carburant || "GASOIL",
+      volume_total_demande: volDemand,
+      volume_total_accorde: volAuto,
+      mode_gestion: row.mode_gestion || "global",
+      statut: (row.statut || "en_attente").toLowerCase(),
+      transporteurs: row.transporteurs || [],
+      conditions_particulieres: row.conditions_particulieres || "",
+      payload: row,
+      created_at: row.created_at,
+      maj_le: row.maj_le,
+    };
+    if (cloudRow.station_id) {
+      sb.from("programmes_bons").insert(cloudRow).catch((err) => console.warn("Supabase insert programme_bons:", err));
+    }
   }
   return { ok: true, programme: row };
 }
@@ -1567,6 +1632,8 @@ export async function updateProgrammeBons(id, patch, auteurInfo = null) {
     ? n(patch.volume_autorise)
     : patch.volume_autorise_l != null
     ? n(patch.volume_autorise_l)
+    : patch.volume_total_accorde != null
+    ? n(patch.volume_total_accorde)
     : n(existing.volume_autorise ?? existing.volume_autorise_l ?? existing.volume_demande);
 
   const totalConso = n(existing.volume_consomme ?? existing.volume_consomme_l ?? 0);
@@ -1612,6 +1679,7 @@ export async function updateProgrammeBons(id, patch, auteurInfo = null) {
     statut: nouveauStatut,
     volume_autorise: totalAuto,
     volume_autorise_l: totalAuto,
+    volume_total_accorde: totalAuto,
     volume_consomme: totalConso,
     volume_consomme_l: totalConso,
     volume_restant: totalRestant,
@@ -1625,7 +1693,18 @@ export async function updateProgrammeBons(id, patch, auteurInfo = null) {
   await db.programmes_bons.put(updated);
   const sb = getSupabase();
   if (sb) {
-    sb.from("programmes_bons").upsert(updated).catch(() => {});
+    const isUUID = (str) => typeof str === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+    if (isUUID(id)) {
+      const cloudPatch = {
+        maj_le: updated.maj_le,
+        statut: (updated.statut || "").toLowerCase(),
+        volume_total_accorde: totalAuto,
+        transporteurs: updated.transporteurs || [],
+        conditions_particulieres: updated.conditions_particulieres || "",
+        payload: updated,
+      };
+      sb.from("programmes_bons").update(cloudPatch).eq("id", id).catch(() => {});
+    }
   }
   return { ok: true, programme: updated };
 }

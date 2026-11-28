@@ -166,6 +166,7 @@ export default function DemandeProgrammeModal({
 
     const payload = {
       ...progInit,
+      station_id: clientObj?.station_id || progInit?.station_id || "st-hann",
       client_id: clientObj?.id || clientObj?.code,
       client_code: clientObj?.code,
       client_nom: clientObj?.nom_entreprise || clientObj?.nom,

@@ -6,6 +6,8 @@ export default function InstructionProgrammeModal({
   programme,
   onClose,
   onInstruction,
+  onDecision,
+  gerantNom = "Gérant",
 }) {
   if (!programme) return null;
 
@@ -99,9 +101,13 @@ export default function InstructionProgrammeModal({
         volume_alloue_l: n(t.volume_alloue_l),
       })),
       action_log: `DECISION_${modeAction}`,
+      instruction_par_nom: gerantNom,
     };
 
-    onInstruction(programme.id, patch);
+    const cb = onInstruction || onDecision;
+    if (cb) {
+      cb(programme.id, patch, { programme_id: programme.id, nouveau_statut: nouveauStatut, ...patch });
+    }
   };
 
   const badge = badgeStatutProgramme(programme.statut);
