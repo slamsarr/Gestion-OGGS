@@ -44,6 +44,7 @@ const NAV_POLES = [
     items: [
       { to: "/clients-pro", label: "Clients Pro", icon: "📄" },
       { to: "/comptes-clients-b2b", label: "Comptes B2B", icon: "📊" },
+      { to: "/programmes-bons", label: "Programmes Bons", icon: "🎫" },
       { to: "/ecarts", label: "Suivi des Écarts", icon: "⚖️" },
       { to: "/depenses", label: "Dépenses", icon: "🧾" },
       { to: "/finance", label: "Caisse & Trésorerie", icon: "💰" },
