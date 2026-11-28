@@ -1236,9 +1236,9 @@ export default function ClientsPro() {
         >
           <span>⛽</span>
           <span>Programmes de Bons de Carburant ({tousProgrammesStation.length})</span>
-          {tousProgrammesStation.filter((p) => p.statut === "EN_ATTENTE").length > 0 && (
+          {tousProgrammesStation.filter((p) => (p.statut || "").toUpperCase() === "EN_ATTENTE").length > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
-              {tousProgrammesStation.filter((p) => p.statut === "EN_ATTENTE").length} en attente
+              {tousProgrammesStation.filter((p) => (p.statut || "").toUpperCase() === "EN_ATTENTE").length} en attente
             </span>
           )}
         </button>
@@ -1523,9 +1523,9 @@ export default function ClientsPro() {
                 }`}
               >
                 <span>⛽ Programmes de Bons ({programmesClient.length})</span>
-                {programmesClient.filter((p) => p.statut === "ACTIF").length > 0 && (
+                {programmesClient.filter((p) => (p.statut || "").toUpperCase() === "ACTIF").length > 0 && (
                   <span className="px-1.5 py-0.5 bg-emerald-500 text-white text-[10px] font-black rounded-full leading-none">
-                    {programmesClient.filter((p) => p.statut === "ACTIF").length}
+                    {programmesClient.filter((p) => (p.statut || "").toUpperCase() === "ACTIF").length}
                   </span>
                 )}
               </button>

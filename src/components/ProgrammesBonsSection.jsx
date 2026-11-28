@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+﻿import { useState, useMemo } from "react";
 import { F, fmtDate, n, T } from "../lib/calcul";
 import { badgeStatutProgramme, calculerSyntheseProgramme } from "../lib/programmes-bons";
 import {
@@ -90,7 +90,7 @@ export default function ProgrammesBonsSection({
       totConsomme += s.total_consomme_l;
       nbTrans += s.nb_transporteurs;
       nbPassages += s.nb_passages;
-      if (p.statut === "ACTIF") nbActifs++;
+      if ((p.statut || "").toUpperCase() === "ACTIF") nbActifs++;
     });
 
     const restant = Math.max(0, totAutorise - totConsomme);
@@ -254,7 +254,7 @@ export default function ProgrammesBonsSection({
                       </button>
                     )}
 
-                    {estManager && p.statut === "VALIDE" && (
+                    {estManager && (p.statut || "").toUpperCase() === "VALIDE" && (
                       <button
                         type="button"
                         onClick={() => onActiverDirect(p.id)}

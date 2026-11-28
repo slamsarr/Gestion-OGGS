@@ -725,9 +725,9 @@ export default function TableauBordGerant() {
             >
               <span>📑</span>
               <span>Gestion Programmes Bons</span>
-              {programmesBons.filter(p => ["EN_ATTENTE","en_attente"].includes(p.statut)).length > 0 && (
+              {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length > 0 && (
                 <span className="bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">
-                  {programmesBons.filter(p => ["EN_ATTENTE","en_attente"].includes(p.statut)).length}
+                  {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length}
                 </span>
               )}
             </button>
@@ -889,9 +889,9 @@ export default function TableauBordGerant() {
           >
             <span>⛽</span>
             <span>Programmes Bons ({programmesBons.length})</span>
-            {programmesBons.filter(p => p.statut === "EN_ATTENTE").length > 0 && (
+            {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
-                {programmesBons.filter(p => p.statut === "EN_ATTENTE").length}
+                {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length}
               </span>
             )}
           </button>
@@ -943,13 +943,13 @@ export default function TableauBordGerant() {
         <div className="space-y-4">
 
           {/* Bannière Programmes de Bons en attente */}
-          {programmesBons.filter(p => p.statut === "EN_ATTENTE").length > 0 && (
+          {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length > 0 && (
             <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="text-2xl">⛽</span>
                 <div>
                   <div className="font-black text-sm">
-                    {programmesBons.filter(p => p.statut === "EN_ATTENTE").length} Programme(s) de Bons en attente de validation
+                    {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length} Programme(s) de Bons en attente de validation
                   </div>
                   <div className="text-amber-100 text-xs mt-0.5">
                     Des clients Pro ont soumis des demandes de programme de carburant à instruire.
@@ -2336,8 +2336,8 @@ export default function TableauBordGerant() {
                 <h2 className="text-base font-black">Programmes de Bons — Validation Gérant</h2>
               </div>
               <p className="text-amber-200 text-xs">
-                {programmesBons.filter(p => p.statut === "EN_ATTENTE").length} en attente ·{" "}
-                {programmesBons.filter(p => p.statut === "ACTIF").length} actifs ·{" "}
+                {programmesBons.filter(p => (p.statut || "").toUpperCase() === "EN_ATTENTE").length} en attente ·{" "}
+                {programmesBons.filter(p => (p.statut || "").toUpperCase() === "ACTIF").length} actifs ·{" "}
                 {programmesBons.length} au total
               </p>
             </div>
@@ -2360,7 +2360,7 @@ export default function TableauBordGerant() {
           ) : (
             <div className="space-y-3">
               {programmesBons.map(prog => {
-                const isPending = prog.statut === "EN_ATTENTE";
+                const isPending = (prog.statut || "").toUpperCase() === "EN_ATTENTE";
                 const statutColors = {
                   EN_ATTENTE: "bg-amber-100 text-amber-900 border-amber-300",
                   ACTIF: "bg-emerald-100 text-emerald-900 border-emerald-300",
@@ -2422,7 +2422,7 @@ export default function TableauBordGerant() {
                           <span>⚖️</span>
                           <span>{isPending ? "Valider / Instruire" : "Gérer"}</span>
                         </button>
-                        {prog.statut === "VALIDE" && (
+                        {(prog.statut || "").toUpperCase() === "VALIDE" && (
                           <button
                             type="button"
                             onClick={async () => {

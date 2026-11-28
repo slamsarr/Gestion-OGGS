@@ -266,6 +266,15 @@ function CarteProgramme({ prog, role, onAction }) {
               🚗 {prog.transporteurs.length} véhicule(s)
             </span>
           )}
+          {/* Bouton demande pour client_pro */}
+          {role === "client_pro" && (
+            <button
+              onClick={() => navigate("/clients-pro")}
+              className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700 transition"
+            >
+              ➕ Faire une demande
+            </button>
+          )}
           <button
             onClick={toggleOuvert}
             className="ml-auto text-xs text-gray-500 hover:text-gray-800 flex items-center gap-1 border border-gray-200 rounded-lg px-2 py-1"
@@ -417,6 +426,8 @@ export default function GestionProgrammesBons() {
   const stationId = profil?.station_id || "st-hann";
   const stationNom = "Station STAR ENERGY";
   const isGerant = ["admin", "gerant", "superviseur", "directeur"].includes(role);
+  const isComptable = role === "comptable";
+  const isClientPro = role === "client_pro";
 
   const [programmes, setProgrammes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -438,10 +449,16 @@ export default function GestionProgrammesBons() {
   const charger = useCallback(async () => {
     setLoading(true);
     try {
+      // Sécurité : client_pro sans client_code ne charge rien
+      if (role === "client_pro" && !profil?.client_code) {
+        setProgrammes([]);
+        setLoading(false);
+        return;
+      }
       const filter =
         role === "client_pro"
           ? { client_code: profil?.client_code }
-          : { station_id: stationId };
+          : { station_id: stationId || "st-hann" };
       const rows = await listProgrammesBons(filter);
       setProgrammes(rows);
     } finally {
@@ -696,6 +713,18 @@ export default function GestionProgrammesBons() {
         {flash && (
           <div className="bg-green-50 border border-green-200 text-green-800 rounded-xl px-4 py-3 text-sm font-medium">
             ✅ {flash}
+          </div>
+        )}
+
+        {/* Bandeau rôle lecture seule */}
+        {isComptable && (
+          <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
+            👁️ <span>Mode <strong>lecture seule</strong> — Comptable. Vous consultez les programmes de la station sans pouvoir les modifier.</span>
+          </div>
+        )}
+        {isClientPro && !profil?.client_code && (
+          <div className="bg-orange-50 border border-orange-200 text-orange-800 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
+            ⚠️ <span>Votre compte n'est pas encore lié à un code client. <button onClick={() => navigate("/clients-pro")} className="underline font-semibold">Contactez votre gérant</button>.</span>
           </div>
         )}
 
