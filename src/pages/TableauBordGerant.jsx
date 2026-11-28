@@ -718,6 +718,19 @@ export default function TableauBordGerant() {
               <span>👥</span>
               <span>Équipe ({equipe.length})</span>
             </button>
+            <button
+              type="button"
+              onClick={() => navigate("/programmes-bons")}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold transition-all border border-emerald-400/40 flex items-center gap-1.5"
+            >
+              <span>📑</span>
+              <span>Gestion Programmes Bons</span>
+              {programmesBons.filter(p => ["EN_ATTENTE","en_attente"].includes(p.statut)).length > 0 && (
+                <span className="bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                  {programmesBons.filter(p => ["EN_ATTENTE","en_attente"].includes(p.statut)).length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 

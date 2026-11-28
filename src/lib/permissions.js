@@ -208,6 +208,7 @@ const ROUTES = {
   "/journal-index": ["admin", "gerant", "superviseur", "directeur", "comptable"],
   "/lubrifiants-cepsa": ["admin", "gerant", "superviseur", "directeur", "comptable"],
   "/validation-cloture": ["admin", "gerant", "superviseur", "directeur"],
+  "/programmes-bons": ["admin", "gerant", "superviseur", "directeur", "comptable", "client_pro"],
 };
 
 export function rolesRoute(role, route) {

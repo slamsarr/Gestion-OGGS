@@ -32,6 +32,7 @@ import JournalIndex from "./pages/JournalIndex";
 import LubrifiantsCEPSA from "./pages/LubrifiantsCEPSA";
 import ValidationCloture from "./pages/ValidationCloture";
 import SuiviEcarts from "./pages/SuiviEcarts";
+import GestionProgrammesBons from "./pages/GestionProgrammesBons";
 import { rolesRoute } from "./lib/permissions";
 
 function RequireAuth({ children }) {
@@ -111,6 +112,7 @@ export default function App() {
         <Route path="/journal-index" element={<RequireRole path="/journal-index"><JournalIndex /></RequireRole>} />
         <Route path="/lubrifiants-cepsa" element={<RequireRole path="/lubrifiants-cepsa"><LubrifiantsCEPSA /></RequireRole>} />
         <Route path="/validation-cloture" element={<RequireRole path="/validation-cloture"><ValidationCloture /></RequireRole>} />
+        <Route path="/programmes-bons" element={<RequireRole path="/programmes-bons"><GestionProgrammesBons /></RequireRole>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

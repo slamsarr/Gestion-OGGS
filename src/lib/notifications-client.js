@@ -157,3 +157,196 @@ export function emailFactureOfficielle({
     `Cordialement,\nService Comptabilité & Gestion B2B\n${f.station_nom || stationNom}`;
   return { sujet, corps };
 }
+
+/**
+ * Message WhatsApp — Validation d'un programme de bons acceptée
+ */
+export function messageValidationProgramme({
+  clientNom = "Client Partenaire",
+  programmeNumero = "—",
+  volumeAutorise = 0,
+  dateDebut = "",
+  dateFin = "",
+  stationNom = "Station STAR ENERGY",
+  conditions = "",
+}) {
+  let msg = `✅ *PROGRAMME DE BONS VALIDÉ*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `📊 *Volume autorisé :* ${volumeAutorise.toLocaleString("fr-FR")} Litres\n`;
+  if (dateDebut) msg += `📅 *Période :* du ${dateDebut} au ${dateFin || "—"}\n`;
+  if (conditions) msg += `📌 *Conditions :* ${conditions}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🎉 Votre programme est maintenant *ACTIF*. Vos véhicules peuvent se présenter à la station.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Consommation partielle (retour volume)
+ */
+export function messageConsommationPartielle({
+  clientNom = "Client Partenaire",
+  transporteurNom = "",
+  immatriculation = "",
+  volumeAutorise = 0,
+  volumeDistribue = 0,
+  volumeRetour = 0,
+  soldeRestant = 0,
+  programmeNumero = "—",
+  stationNom = "Station STAR ENERGY",
+  pompiste = "",
+  numeroBon = "",
+  date = "",
+}) {
+  const isPartiel = volumeRetour > 0;
+  let msg = `⛽ *${isPartiel ? "DISTRIBUTION PARTIELLE" : "DISTRIBUTION CARBURANT"}*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🚗 *Véhicule :* ${transporteurNom} ${immatriculation ? `(${immatriculation})` : ""}\n`;
+  if (numeroBon) msg += `📝 *N° Bon :* ${numeroBon}\n`;
+  if (date) msg += `📅 *Date :* ${date}\n`;
+  msg += `📑 *Programme :* ${programmeNumero}\n`;
+  msg += `🎯 *Volume autorisé :* ${volumeAutorise.toLocaleString("fr-FR")} L\n`;
+  msg += `✅ *Volume distribué :* ${volumeDistribue.toLocaleString("fr-FR")} L\n`;
+  if (isPartiel) {
+    msg += `↩️ *Volume retourné au programme :* ${volumeRetour.toLocaleString("fr-FR")} L\n`;
+  }
+  msg += `📉 *Solde restant programme :* ${soldeRestant.toLocaleString("fr-FR")} L\n`;
+  if (pompiste) msg += `👤 *Pompiste :* ${pompiste}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += isPartiel
+    ? `⚠️ Distribution *partielle* enregistrée. Le solde non consommé reste disponible sur votre programme.\n`
+    : `✓ Distribution complète enregistrée.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Suspension d'un programme
+ */
+export function messageSuspensionProgramme({
+  clientNom = "Client Partenaire",
+  programmeNumero = "—",
+  motif = "",
+  stationNom = "Station STAR ENERGY",
+}) {
+  let msg = `⏸️ *PROGRAMME SUSPENDU*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  if (motif) msg += `📌 *Motif :* ${motif}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `⚠️ Les distributions sont temporairement *bloquées* sur ce programme.\n`;
+  msg += `Contactez la station pour plus d'informations.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Réactivation d'un programme suspendu
+ */
+export function messageReactivationProgramme({
+  clientNom = "Client Partenaire",
+  programmeNumero = "—",
+  soldeRestant = 0,
+  stationNom = "Station STAR ENERGY",
+}) {
+  let msg = `▶️ *PROGRAMME RÉACTIVÉ*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `📉 *Solde disponible :* ${soldeRestant.toLocaleString("fr-FR")} Litres\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `✅ Votre programme est à nouveau *ACTIF*. Vos véhicules peuvent se présenter.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Clôture d'un programme
+ */
+export function messageClotureProgramme({
+  clientNom = "Client Partenaire",
+  programmeNumero = "—",
+  volumeTotal = 0,
+  volumeConsomme = 0,
+  stationNom = "Station STAR ENERGY",
+  motif = "",
+}) {
+  const volumeNonConsomme = Math.max(0, volumeTotal - volumeConsomme);
+  let msg = `🔴 *PROGRAMME CLÔTURÉ*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `📊 *Volume autorisé :* ${volumeTotal.toLocaleString("fr-FR")} L\n`;
+  msg += `✅ *Volume consommé :* ${volumeConsomme.toLocaleString("fr-FR")} L\n`;
+  if (volumeNonConsomme > 0) {
+    msg += `↩️ *Volume non consommé :* ${volumeNonConsomme.toLocaleString("fr-FR")} L\n`;
+  }
+  if (motif) msg += `📌 *Motif clôture :* ${motif}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `Ce programme est définitivement *clôturé*.\n`;
+  msg += `Contactez la station pour tout nouveau programme.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Programme proche de l'expiration
+ */
+export function messageExpirationProgramme({
+  clientNom = "Client Partenaire",
+  programmeNumero = "—",
+  volumeRestant = 0,
+  dateFin = "",
+  joursRestants = 0,
+  stationNom = "Station STAR ENERGY",
+}) {
+  let msg = `⏰ *ALERTE EXPIRATION PROGRAMME*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `📉 *Solde restant :* ${volumeRestant.toLocaleString("fr-FR")} Litres\n`;
+  if (dateFin) msg += `📅 *Date de fin :* ${dateFin}\n`;
+  if (joursRestants > 0) msg += `⌛ *Jours restants :* ${joursRestants} jour(s)\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `⚠️ Pensez à renouveler votre programme avant expiration.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Ajustement de quota d'un transporteur
+ */
+export function messageAjustementQuota({
+  clientNom = "Client Partenaire",
+  programmeNumero = "—",
+  transporteurNom = "",
+  immatriculation = "",
+  ancienQuota = 0,
+  nouveauQuota = 0,
+  stationNom = "Station STAR ENERGY",
+}) {
+  const delta = nouveauQuota - ancienQuota;
+  const sens = delta >= 0 ? "augmenté" : "réduit";
+  let msg = `🔧 *AJUSTEMENT QUOTA TRANSPORTEUR*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `🏢 *Client :* ${clientNom}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `🚗 *Véhicule :* ${transporteurNom} ${immatriculation ? `(${immatriculation})` : ""}\n`;
+  msg += `🔢 *Ancien quota :* ${ancienQuota.toLocaleString("fr-FR")} L\n`;
+  msg += `✅ *Nouveau quota :* ${nouveauQuota.toLocaleString("fr-FR")} L\n`;
+  msg += `📊 *Variation :* quota *${sens}* de ${Math.abs(delta).toLocaleString("fr-FR")} L\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}

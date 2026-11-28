@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+﻿import { useEffect, useState, useMemo } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
   loadReferentiel,
@@ -46,6 +46,7 @@ export default function ClientsPro() {
   const isClient = profil?.role === "client_pro";
   const peutCreerClient = peutAgirProfil(profil, "client_pro", "creer") && !isClient;
   const peutEncaisserCredit = peutAgirProfil(profil, "credit", "encaisser") && !isClient;
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [stationId, setStationId] = useState(profil?.station_id || "");
   const [loading, setLoading] = useState(true);
@@ -826,6 +827,14 @@ export default function ClientsPro() {
               >
                 <span className="text-lg">➕</span>
                 <span>Demander un Programme de Bons</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/programmes-bons")}
+                className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/20 transition-all flex items-center justify-center gap-2 self-start md:self-auto cursor-pointer"
+              >
+                <span>📑</span>
+                <span>Mes programmes</span>
               </button>
             </div>
 
