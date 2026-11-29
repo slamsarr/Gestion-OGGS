@@ -1886,8 +1886,213 @@ export async function listSessionsCaisse(stationId) { return listMetier("session
 
 export { referentielFromSeed };
 
-
 export const saveDepense = createDepense;
+
+// ── Demandes de régularisation pompiste ──────────────────────────────────────
+
+/**
+ * Types de demande de régularisation qu'un pompiste peut soumettre au gérant
+ */
+export const TYPES_DEMANDE_REGULARISATION = {
+  SERVICE_PARTIEL:        { code: "SERVICE_PARTIEL",        label: "Service partiel — solde à conserver",    icon: "⚡" },
+  VEHICULE_ABSENT:        { code: "VEHICULE_ABSENT",        label: "Véhicule absent / non présenté",          icon: "🚫" },
+  VEHICULE_REPASSAGE:     { code: "VEHICULE_REPASSAGE",     label: "Reprise sur solde restant",               icon: "🔄" },
+  DEPASSEMENT_DEMANDE:    { code: "DEPASSEMENT_DEMANDE",    label: "Demande de volume supplémentaire",        icon: "⬆️" },
+  CORRECTION_OPERATION:   { code: "CORRECTION_OPERATION",   label: "Correction d'une opération enregistrée", icon: "✏️" },
+  ANNULATION_OPERATION:   { code: "ANNULATION_OPERATION",   label: "Annulation d'une opération",             icon: "🚫" },
+  CLOTURE_SOLDE:          { code: "CLOTURE_SOLDE",          label: "Clôture du solde non consommé",          icon: "🔒" },
+  CHANGEMENT_VEHICULE:    { code: "CHANGEMENT_VEHICULE",    label: "Changement de véhicule",                 icon: "🔀" },
+  PROLONGATION:           { code: "PROLONGATION",           label: "Prolongation de validité",               icon: "📅" },
+  ANOMALIE:               { code: "ANOMALIE",               label: "Signalement d'anomalie",                 icon: "⚠️" },
+  AUTRE:                  { code: "AUTRE",                  label: "Autre situation",                        icon: "💬" },
+};
+
+export const STATUTS_DEMANDE = {
+  EN_ATTENTE:    { code: "EN_ATTENTE",    label: "En attente",          color: "bg-yellow-100 text-yellow-800" },
+  ACCEPTEE:      { code: "ACCEPTEE",      label: "Acceptée",            color: "bg-green-100 text-green-800"  },
+  REFUSEE:       { code: "REFUSEE",       label: "Refusée",             color: "bg-red-100 text-red-800"      },
+  INFO_DEMANDEE: { code: "INFO_DEMANDEE", label: "Infos complémentaires demandées", color: "bg-blue-100 text-blue-800" },
+  TRAITEE:       { code: "TRAITEE",       label: "Traitée",             color: "bg-gray-100 text-gray-700"    },
+};
+
+/**
+ * Crée une demande de régularisation soumise par le pompiste au gérant
+ */
+export async function createDemandeRegularisation({
+  programme_id,
+  numero_programme = "",
+  station_id = "st-hann",
+  client_code = "",
+  client_nom = "",
+  pompiste_id = "",
+  pompiste_nom = "Pompiste",
+  type_demande = "AUTRE",
+  immatriculation = "",
+  transporteur_id = null,
+  transporteur_nom = "",
+  volume_autorise = 0,
+  volume_servi = 0,
+  volume_restant = 0,
+  volume_demande_supp = 0,
+  motif = "",
+  commentaire = "",
+  consommation_id = null,
+  date = null,
+}) {
+  await ensureLocalSeed();
+  const id = uuid();
+  const now = new Date().toISOString();
+  const row = {
+    id,
+    programme_id,
+    numero_programme,
+    station_id,
+    client_code,
+    client_nom,
+    pompiste_id,
+    pompiste_nom,
+    type_demande,
+    immatriculation,
+    transporteur_id,
+    transporteur_nom,
+    volume_autorise: n(volume_autorise),
+    volume_servi: n(volume_servi),
+    volume_restant: n(volume_restant),
+    volume_demande_supp: n(volume_demande_supp),
+    motif,
+    commentaire,
+    consommation_id,
+    statut: "EN_ATTENTE",
+    date: date || todayISO(),
+    reponse_gerant: null,
+    reponse_date: null,
+    reponse_par: null,
+    created_at: now,
+    maj_le: now,
+  };
+  await db.demandes_regularisation.put(row);
+
+  // Sync Supabase async
+  const sb = getSupabase();
+  if (sb) {
+    sb.from("demandes_regularisation").insert(row).catch(() => {});
+  }
+  return { ok: true, demande: row };
+}
+
+/**
+ * Lister les demandes de régularisation (filtrable par programme, pompiste, station, statut)
+ */
+export async function listDemandesRegularisation(opts = {}) {
+  await ensureLocalSeed();
+  const { programme_id, pompiste_id, station_id: sid, statut } = opts;
+
+  // Tenter sync Supabase
+  const sb = getSupabase();
+  if (sb && sid) {
+    try {
+      let q = sb.from("demandes_regularisation").select("*").eq("station_id", sid).order("created_at", { ascending: false });
+      if (programme_id) q = q.eq("programme_id", programme_id);
+      if (pompiste_id)  q = q.eq("pompiste_id", pompiste_id);
+      if (statut)       q = q.eq("statut", statut);
+      const { data } = await q;
+      if (Array.isArray(data) && data.length > 0) {
+        await db.demandes_regularisation.bulkPut(data);
+      }
+    } catch (e) {
+      console.warn("Sync demandes_regularisation:", e);
+    }
+  }
+
+  let rows = await db.demandes_regularisation.toArray();
+  if (programme_id) rows = rows.filter((r) => r.programme_id === programme_id);
+  if (pompiste_id)  rows = rows.filter((r) => r.pompiste_id === pompiste_id);
+  if (sid)          rows = rows.filter((r) => r.station_id === sid);
+  if (statut)       rows = rows.filter((r) => (r.statut || "").toUpperCase() === statut.toUpperCase());
+  return rows.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+}
+
+/**
+ * Traitement d'une demande par le gérant (accepter, refuser, demander infos)
+ */
+export async function traiterDemandeRegularisation(id, { statut, reponse_gerant, reponse_par = "Gérant", patch_programme = null }) {
+  await ensureLocalSeed();
+  const existing = await db.demandes_regularisation.get(id);
+  if (!existing) return { ok: false, error: "Demande introuvable" };
+
+  const now = new Date().toISOString();
+  const updated = {
+    ...existing,
+    statut,
+    reponse_gerant,
+    reponse_date: now,
+    reponse_par,
+    maj_le: now,
+  };
+  await db.demandes_regularisation.put(updated);
+
+  const sb = getSupabase();
+  if (sb) {
+    sb.from("demandes_regularisation").update({
+      statut, reponse_gerant, reponse_date: now, reponse_par, maj_le: now,
+    }).eq("id", id).catch(() => {});
+  }
+
+  // Si le gérant a fourni un patch programme (ex: ajustement volume)
+  if (patch_programme && existing.programme_id) {
+    await updateProgrammeBons(existing.programme_id, patch_programme);
+  }
+
+  return { ok: true, demande: updated };
+}
+
+/**
+ * Signaler une absence de véhicule sur un programme (crée une consommation de 0 L tracée)
+ */
+export async function signalerAbsenceVehicule({
+  programme_id,
+  immatriculation = "",
+  transporteur_id = null,
+  pompiste_id = "",
+  pompiste_nom = "Pompiste",
+  station_id = "st-hann",
+  motif = "Véhicule non présenté",
+  date = null,
+}) {
+  await ensureLocalSeed();
+  const prog = await db.programmes_bons.get(programme_id);
+  if (!prog) return { ok: false, error: "Programme introuvable" };
+
+  const id = uuid();
+  const now = new Date().toISOString();
+  const absenceRow = {
+    id,
+    programme_id,
+    numero_programme: prog.numero_programme || "",
+    station_id,
+    client_code: prog.client_code || "",
+    client_nom: prog.client_nom || "",
+    transporteur_id: transporteur_id || null,
+    immatriculation,
+    produit: prog.produit || prog.type_carburant || "GASOIL",
+    volume_litres: 0,                   // 0 L — absence tracée
+    solde_avant_l: null,
+    solde_apres_l: null,
+    pompiste_id,
+    pompiste_nom,
+    type_operation: "ABSENCE",
+    commentaire: motif,
+    date: date || todayISO(),
+    created_at: now,
+  };
+
+  await db.consommations_programmes.put(absenceRow);
+  const sb = getSupabase();
+  if (sb) {
+    sb.from("consommations_programmes").insert(absenceRow).catch(() => {});
+  }
+  return { ok: true, absence: absenceRow };
+}
 
 export async function syncBonsFromDescente(descenteRow) {
   if (!descenteRow || !Array.isArray(descenteRow.bons) || descenteRow.bons.length === 0) return;

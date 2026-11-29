@@ -350,3 +350,158 @@ export function messageAjustementQuota({
   msg += `_FuelOS — Gestion Carburant B2B_`;
   return msg;
 }
+
+// ── Notifications pompiste — Programmes de Bons ──────────────────────────────
+
+/**
+ * Message WhatsApp — Enregistrement d'un service (distribution à la pompe)
+ */
+export function messageServicePompiste({
+  stationNom = "Station STAR ENERGY",
+  programmeNumero = "—",
+  immatriculation = "",
+  transporteurNom = "",
+  pompiste = "Pompiste",
+  produit = "GASOIL",
+  volumeAutorise = 0,
+  volumeServi = 0,
+  soldeRestant = 0,
+  complet = false,
+  date = "",
+}) {
+  const statut = complet ? "✅ SERVICE COMPLET" : "⚡ SERVICE PARTIEL";
+  let msg = `⛽ *${statut}*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🚗 *Véhicule :* ${immatriculation}${transporteurNom ? ` — ${transporteurNom}` : ""}\n`;
+  msg += `⛽ *Produit :* ${produit}\n`;
+  msg += `📊 *Volume autorisé :* ${Number(volumeAutorise).toLocaleString("fr-FR")} L\n`;
+  msg += `✅ *Volume réellement servi :* ${Number(volumeServi).toLocaleString("fr-FR")} L\n`;
+  msg += `💧 *Solde restant :* ${Number(soldeRestant).toLocaleString("fr-FR")} L\n`;
+  if (date) msg += `📅 *Date :* ${date}\n`;
+  msg += `👷 *Pompiste :* ${pompiste}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  if (complet) {
+    msg += `Programme entièrement exécuté sur ce bon.\n`;
+  } else {
+    msg += `Un solde de *${Number(soldeRestant).toLocaleString("fr-FR")} L* reste disponible.\n`;
+  }
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Demande de régularisation soumise par le pompiste
+ */
+export function messageDemandeRegularisation({
+  stationNom = "Station STAR ENERGY",
+  programmeNumero = "—",
+  immatriculation = "",
+  pompiste = "Pompiste",
+  typeDemande = "Autre",
+  volumeAutorise = 0,
+  volumeServi = 0,
+  volumeRestant = 0,
+  motif = "",
+  date = "",
+}) {
+  let msg = `📋 *DEMANDE DE RÉGULARISATION*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🚗 *Véhicule :* ${immatriculation || "—"}\n`;
+  msg += `📌 *Nature de la demande :* ${typeDemande}\n`;
+  msg += `📊 *Volume autorisé :* ${Number(volumeAutorise).toLocaleString("fr-FR")} L\n`;
+  msg += `✅ *Volume déjà servi :* ${Number(volumeServi).toLocaleString("fr-FR")} L\n`;
+  msg += `💧 *Solde restant :* ${Number(volumeRestant).toLocaleString("fr-FR")} L\n`;
+  if (motif) msg += `📝 *Motif :* ${motif}\n`;
+  if (date)  msg += `📅 *Date :* ${date}\n`;
+  msg += `👷 *Demandeur :* ${pompiste}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `⚠️ Cette demande est *en attente de validation* du gérant.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Réponse du gérant sur une demande de régularisation
+ */
+export function messageReponseRegularisation({
+  stationNom = "Station STAR ENERGY",
+  programmeNumero = "—",
+  pompiste = "Pompiste",
+  typeDemande = "Demande",
+  statut = "ACCEPTEE",
+  reponseGerant = "",
+  date = "",
+}) {
+  const accepted = (statut || "").toUpperCase() === "ACCEPTEE";
+  const icon = accepted ? "✅" : statut.toUpperCase() === "REFUSEE" ? "❌" : "🔵";
+  const label = accepted ? "ACCEPTÉE" : statut.toUpperCase() === "REFUSEE" ? "REFUSÉE" : "INFORMATION COMPLÉMENTAIRE DEMANDÉE";
+  let msg = `${icon} *DEMANDE ${label}*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `📌 *Type de demande :* ${typeDemande}\n`;
+  msg += `👷 *Pompiste :* ${pompiste}\n`;
+  if (reponseGerant) msg += `💬 *Réponse du gérant :* ${reponseGerant}\n`;
+  if (date) msg += `📅 *Traitée le :* ${date}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Signalement d'absence de véhicule
+ */
+export function messageAbsenceVehicule({
+  stationNom = "Station STAR ENERGY",
+  programmeNumero = "—",
+  immatriculation = "",
+  pompiste = "Pompiste",
+  motif = "Véhicule non présenté",
+  soldeRestant = 0,
+  date = "",
+}) {
+  let msg = `🚫 *ABSENCE DE VÉHICULE SIGNALÉE*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🚗 *Véhicule attendu :* ${immatriculation || "—"}\n`;
+  msg += `📝 *Motif :* ${motif}\n`;
+  msg += `💧 *Solde restant disponible :* ${Number(soldeRestant).toLocaleString("fr-FR")} L\n`;
+  if (date) msg += `📅 *Date :* ${date}\n`;
+  msg += `👷 *Signalé par :* ${pompiste}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `Le bon reste disponible pour un prochain passage.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}
+
+/**
+ * Message WhatsApp — Anomalie détectée (double enregistrement, dépassement bloqué…)
+ */
+export function messageAnomalieProgramme({
+  stationNom = "Station STAR ENERGY",
+  programmeNumero = "—",
+  immatriculation = "",
+  pompiste = "Pompiste",
+  typeAnomalie = "Anomalie",
+  detail = "",
+  date = "",
+}) {
+  let msg = `⚠️ *ANOMALIE DÉTECTÉE — PROGRAMME DE BONS*\n`;
+  msg += `📍 *Station :* ${stationNom}\n`;
+  msg += `📑 *Programme N° :* ${programmeNumero}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🚗 *Véhicule :* ${immatriculation || "—"}\n`;
+  msg += `🔴 *Type d'anomalie :* ${typeAnomalie}\n`;
+  if (detail) msg += `📝 *Détail :* ${detail}\n`;
+  if (date)   msg += `📅 *Date :* ${date}\n`;
+  msg += `👷 *Signalé par :* ${pompiste}\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+  msg += `🔔 Vérification recommandée par le gérant ou l'administrateur.\n`;
+  msg += `_FuelOS — Gestion Carburant B2B_`;
+  return msg;
+}

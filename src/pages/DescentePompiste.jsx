@@ -17,6 +17,7 @@ import { Section, Row, Num, Loading, InputComptable } from "../components/ui";
 import { peutCorrigerDescente, ROLES_CORRECTION_DESCENTE, peutVoirToutesLesEntrees } from "../lib/permissions";
 import { verifierEligibiliteDistribution } from "../lib/programmes-bons";
 import { ouvrirWhatsApp, messageDistributionTransporteur } from "../lib/notifications-client";
+import PompisteProgrammesBons from "../components/PompisteProgrammesBons";
 
 /** Normalisation défensive pour rétrocompatibilité avec les anciennes descentes mono-pompe */
 export function normalizeDescente(d) {
@@ -121,6 +122,7 @@ export default function DescentePompiste() {
   const [msgType, setMsgType] = useState("ok"); // 'ok' | 'error'
   const [descentes, setDescentes] = useState([]);
   const [historiqueView, setHistoriqueView] = useState(false);
+  const [mainTab, setMainTab] = useState(searchParams.get("tab") === "programmes" ? "programmes" : "descente"); // "descente" | "programmes"
   const [ticketModal, setTicketModal] = useState(null);
 
   // Mode modification / correction d'une descente soumise
@@ -443,7 +445,9 @@ export default function DescentePompiste() {
     listProgrammesBons({ client_code: bonClientCode })
       .then((progs) => {
         if (cancelled) return;
-        const actifs = (progs || []).filter((p) => p.statut === "ACTIF" || p.statut === "VALIDE");
+        const actifs = (progs || []).filter(
+          (p) => (p.statut || "").toUpperCase() === "ACTIF" || (p.statut || "").toUpperCase() === "VALIDE"
+        );
         setClientProgrammes(actifs);
         if (!editingBonId && actifs.length === 1) {
           setBonProgrammeId(actifs[0].id);
@@ -1065,7 +1069,42 @@ export default function DescentePompiste() {
         </div>
       </div>
 
-      {msg && (
+      {/* Onglets principaux du compte pompiste */}
+      <div className="flex gap-2 mb-4 pb-1 border-b border-gray-200">
+        <button
+          type="button"
+          onClick={() => setMainTab("descente")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs ${
+            mainTab === "descente"
+              ? "bg-slate-900 text-white ring-2 ring-slate-800"
+              : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
+          }`}
+        >
+          <span>⛽</span>
+          <span>Descente de Quart & Pompes</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMainTab("programmes")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs ${
+            mainTab === "programmes"
+              ? "bg-indigo-600 text-white ring-2 ring-indigo-400"
+              : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
+          }`}
+        >
+          <span>🎫</span>
+          <span>Gestion des programmes de bons</span>
+        </button>
+      </div>
+
+      {mainTab === "programmes" ? (
+        <div className="mt-2">
+          <PompisteProgrammesBons />
+        </div>
+      ) : (
+        <>
+          {msg && (
         <div
           className={`mb-3 p-2.5 text-xs rounded font-medium ${
             msgType === "error"
@@ -1935,6 +1974,8 @@ export default function DescentePompiste() {
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* ────────────────────────────────────────────────────────── */}
