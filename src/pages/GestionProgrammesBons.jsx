@@ -455,9 +455,13 @@ export default function GestionProgrammesBons() {
         setLoading(false);
         return;
       }
+      // Si l'utilisateur est admin, superviseur ou directeur (DIRECTION), il a la visibilité réseau globale
+      const isDirection = ["admin", "superviseur", "directeur"].includes(role);
       const filter =
         role === "client_pro"
           ? { client_code: profil?.client_code }
+          : isDirection
+          ? {} // Visibilité réseau complète pour la direction
           : { station_id: stationId || "st-hann" };
       const rows = await listProgrammesBons(filter);
       setProgrammes(rows);

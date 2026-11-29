@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -15,6 +15,8 @@ import {
   updateDescente,
   listProgrammesBons,
   updateProgrammeBons,
+  listDemandesRegularisation,
+  traiterDemandeRegularisation,
 } from "../lib/api";
 import { F, fmtDate, n, T, todayISO } from "../lib/calcul";
 import { ROLE_LABELS, peutAgirProfil } from "../lib/permissions";
@@ -54,6 +56,7 @@ export default function TableauBordGerant() {
 
   // Programmes de bons – validation gérant
   const [programmesBons, setProgrammesBons] = useState([]);
+  const [demandesRegularisation, setDemandesRegularisation] = useState([]);
   const [showInstructionModal, setShowInstructionModal] = useState(false);
   const [selectedProgramme, setSelectedProgramme] = useState(null);
 
@@ -121,6 +124,9 @@ export default function TableauBordGerant() {
       // Charger les programmes de bons en attente de validation
       listProgrammesBons(stationId).then((progs) => {
         setProgrammesBons(progs || []);
+      }).catch(() => {});
+      listDemandesRegularisation({ station_id: stationId }).then((dem) => {
+        setDemandesRegularisation(dem || []);
       }).catch(() => {});
 
       // ── Construire l'histoire quotidienne — valeurs calculées LOCALEMENT ─────
@@ -880,6 +886,7 @@ export default function TableauBordGerant() {
             onClick={() => {
               setActiveTab("programmes");
               listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {});
+              listDemandesRegularisation({ station_id: stationId }).then(dem => setDemandesRegularisation(dem || [])).catch(() => {});
             }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
               activeTab === "programmes"
@@ -2343,12 +2350,92 @@ export default function TableauBordGerant() {
             </div>
             <button
               type="button"
-              onClick={() => listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {})}
+              onClick={() => {
+                listProgrammesBons(stationId).then(progs => setProgrammesBons(progs || [])).catch(() => {});
+                listDemandesRegularisation({ station_id: stationId }).then(dem => setDemandesRegularisation(dem || [])).catch(() => {});
+              }}
               className="shrink-0 px-4 py-2 rounded-xl bg-white text-amber-900 font-black text-xs hover:bg-amber-50 transition shadow"
             >
               🔄 Actualiser
             </button>
           </div>
+
+          {/* Demandes de régularisation soumises par les pompistes */}
+          {demandesRegularisation.length > 0 && (
+            <div className="bg-white rounded-2xl border border-purple-200 p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">📋</span>
+                  <h3 className="font-bold text-sm text-gray-900">Demandes de régularisation des pompistes</h3>
+                  <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-xs font-bold">
+                    {demandesRegularisation.filter(d => (d.statut || "").toUpperCase() === "EN_ATTENTE").length} en attente
+                  </span>
+                </div>
+              </div>
+              <div className="divide-y divide-gray-100">
+                {demandesRegularisation.map((dem) => {
+                  const isEnAttente = (dem.statut || "").toUpperCase() === "EN_ATTENTE";
+                  return (
+                    <div key={dem.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-gray-900">{dem.pompiste_nom || "Pompiste"}</span>
+                          <span className="text-gray-400">·</span>
+                          <span className="font-mono text-purple-700 font-bold">{dem.numero_programme}</span>
+                          {dem.immatriculation && (
+                            <span className="bg-gray-100 px-1.5 py-0.5 rounded font-mono text-[10px] text-gray-700">
+                              🚗 {dem.immatriculation}
+                            </span>
+                          )}
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${isEnAttente ? "bg-amber-100 text-amber-800" : (dem.statut === "ACCEPTEE" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")}`}>
+                            {dem.statut || "EN_ATTENTE"}
+                          </span>
+                        </div>
+                        <div className="text-gray-600 italic">{dem.motif || "Motif non précisé"}</div>
+                        <div className="text-[10px] text-gray-400">
+                          Type : <strong>{dem.type_demande}</strong> · Date : {fmtDate(dem.date || dem.created_at?.split("T")[0])}
+                        </div>
+                      </div>
+                      {isEnAttente && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await traiterDemandeRegularisation(dem.id, {
+                                statut: "ACCEPTEE",
+                                reponse_gerant: "Acceptée par le gérant",
+                                reponse_par: profil?.nom_complet || "Gérant",
+                              });
+                              flash("✓ Demande acceptée");
+                              listDemandesRegularisation({ station_id: stationId }).then(d => setDemandesRegularisation(d || []));
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
+                          >
+                            ✓ Accepter
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await traiterDemandeRegularisation(dem.id, {
+                                statut: "REFUSEE",
+                                reponse_gerant: "Refusée par le gérant",
+                                reponse_par: profil?.nom_complet || "Gérant",
+                              });
+                              flash("✕ Demande refusée");
+                              listDemandesRegularisation({ station_id: stationId }).then(d => setDemandesRegularisation(d || []));
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs"
+                          >
+                            ✕ Refuser
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {programmesBons.length === 0 ? (
             <div className="bg-white p-8 rounded-2xl border text-center text-gray-500 text-sm shadow-sm">
